@@ -1,0 +1,15 @@
+[package]
+name = "cut-art"
+description = "GinkgoCut picture trace: color reduction and auto-trace of logos to cut shapes (from ShokujoDX emb-art)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+cut-geom.workspace = true
+cut-model.workspace = true
+image.workspace = true
+
+[lints]
+workspace = true

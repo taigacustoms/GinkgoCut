@@ -1,0 +1,115 @@
+# GinkgoCut
+
+**Vinyl cutting for print shops.** Part of the same suite as
+[ShokujoDX](https://github.com/K1ngNatsu/ShokujoDX) (embroidery), with the same
+window: a ribbon with tabs, a property bar, a docked canvas with Properties and
+Layers panels, command windows that dock at the canvas corners, a color strip
+and a status bar.
+
+> **Status:** 0.2.0. The cutter commands follow the
+> public descriptions of each language but have **not been tried on real
+> cutters yet**. Run a Test Cut on scrap vinyl before the first real job on each
+> machine.
+
+## Features
+
+**Design**
+- Rectangles, rounded rectangles, ellipses, polygons, stars and a pen tool.
+- Reshape tool (node editing): drag nodes and curve handles, add nodes,
+  delete nodes, line to curve and back.
+- Lettering with any TrueType/OpenType font on the computer: letter height
+  (cap height, as sign makers measure), spacing, line spacing, alignment,
+  weld for script fonts, and text on an arc (up or down, for badges).
+- Import artwork: SVG, PDF, AI (PDF-based), DXF, PLT/HPGL, EMF, WMF. Fills
+  become vinyl shapes with their holes; strokes become their outlines; loose
+  CAD lines are joined into closed shapes.
+- Trace Picture: a logo (PNG, JPG, BMP, GIF, TIFF) to vinyl shapes, one for
+  each color, with the colors snapped to the vinyl palette.
+- Simplify with an amount slider and a live preview of the result.
+- Weld, subtract, intersect, exclude, combine, break apart, and contour
+  (offset outlines for shadows, backing layers and print-and-cut lines).
+- Flip, rotate, align, order, lock, nest (pack on the media to save vinyl),
+  step and repeat.
+- Rulers, guides (drag from a ruler) and snapping to guides and to other
+  objects (hold Alt to move freely).
+
+**Materials**
+- A vinyl library: Oracal 651, 631, 751, 951, 8300; Siser EasyWeed,
+  EasyWeed Stretch, EasyWeed Extra, Glitter, Holographic, StripFlock Pro,
+  Brick 600, EasyPSV; generic adhesive and HTV. Each has recommended
+  starting settings for Roland/HPGL (grams), Graphtec and Silhouette
+  cutters, heat press settings for HTV and a price per square foot.
+- Save your own settings for a material on a machine; they replace the
+  library values on that machine. HTV turns on the mirror by itself.
+- A material for the design, and another one for any color.
+
+**Shop**
+- Job sheet (PDF): your own fields (Job #, Customer, add more), the layout
+  with numbered decals, the decal list with sizes and quantities, and for
+  each color the vinyl, the cutter, force, speed, blade, offset, passes,
+  mirror, weeding and press settings, so an operator can run the job.
+- Quotes: vinyl and transfer tape by area, cut and weeding time at the shop
+  rate, setup, markup, minimum charge, price for each piece.
+- Print and cut: registration marks round the art, a print PDF at real
+  size, and a cut that starts at the corner of the square mark.
+
+**Cut**
+- One color at a time: Send to Cutter lists each vinyl color with a time
+  estimate, a Send button and a Save button.
+- Inside-first order (letter counters before letters), shortest moves,
+  nearest start point, overcut, drag-knife blade offset compensation, passes.
+- Weed boxes and weed lines (cut in the gaps between letters).
+- Mirror for heat transfer vinyl.
+- Tiles (panels) with overlap for designs larger than the cutter.
+- Cut preview: order, direction, knife-up moves, weed lines and tiles.
+- Test cut: a 1 in square with a right triangle that shows the orientation.
+
+**Cutters**
+
+| Cutter | How |
+| --- | --- |
+| Generic HPGL (USCutter, Vevor, Redsail…) | HPGL to a COM port, shared printer or file |
+| Roland CAMM-1 (GS-24, GX, BN) | CAMM-GL III mode 2 |
+| Graphtec CE / FC | GP-GL |
+| Silhouette Cameo / Portrait | GP-GL dialect (shared printer or file) |
+| Cricut | No open protocol: **Export for Cricut** makes an SVG for Design Space (one layer per color) |
+
+Ports: `COM3` (USB-serial), `\\localhost\Cutter` (a printer shared with a
+raw / "Generic / Text Only" driver), or a file name.
+
+## Build and run
+
+Needs Rust 1.95 or later (the MSVC toolchain on Windows).
+
+```bash
+cargo run --release -p cut-app
+```
+
+Tests: `cargo test --workspace`. Lints: `cargo clippy --workspace --all-targets`.
+
+Windows installer (needs Inno Setup 6):
+
+```bash
+powershell -ExecutionPolicy Bypass -File tools/package-windows.ps1
+```
+
+It makes `dist/GinkgoCut-<version>-setup.exe`: a Start menu entry, the
+`.gcut` file type, and "Open with" for SVG, DXF, PLT and AI files.
+
+## Layout
+
+| Crate | What |
+| --- | --- |
+| `cut-geom` | 2D geometry: paths, flattening, boolean operations, offsets (from ShokujoDX `emb-geom`) |
+| `cut-model` | The design, undo history, shaping, the cut job (order, overcut, blade offset, weeding, tiles, print and cut), the vinyl library and quotes |
+| `cut-formats` | Import (SVG, PDF/AI, DXF, PLT, EMF, WMF; PDF/EMF/WMF readers from ShokujoDX), SVG/DXF export, a PDF writer, the cutter languages and profiles |
+| `cut-text` | Font outlines for lettering, text on an arc |
+| `cut-art` | Picture trace: color reduction and auto-trace (from ShokujoDX `emb-art`) |
+| `cut-app` | The egui program (the ribbon, dock and window layout come from ShokujoDX `emb-app`) |
+
+Engine crates use `cut_geom::math` for trig functions (a test checks it), so
+cut files are the same on every system.
+
+## License
+
+GPL-3.0-or-later, as ShokujoDX, whose code it reuses.

@@ -1,0 +1,16 @@
+[package]
+name = "cut-model"
+description = "GinkgoCut design model: objects, media, undo history and the cut job (order, overcut, blade offset, weeding, tiling)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+cut-geom.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

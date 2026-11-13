@@ -1,0 +1,46 @@
+﻿[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.2.3"
+edition = "2024"
+rust-version = "1.95"
+license = "GPL-3.0-or-later"
+
+[workspace.dependencies]
+cut-geom = { path = "crates/cut-geom" }
+cut-model = { path = "crates/cut-model" }
+cut-formats = { path = "crates/cut-formats" }
+cut-text = { path = "crates/cut-text" }
+cut-art = { path = "crates/cut-art" }
+
+# Same versions as ShokujoDX, so the shared UI code works unchanged.
+geo = { version = "0.33", default-features = false }
+libm = "0.2"
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+thiserror = "2"
+usvg = { version = "0.48", default-features = false }
+# PDF and AI artwork import (from ShokujoDX). Pure Rust; no threads, no clock.
+lopdf = { version = "0.46", default-features = false }
+ttf-parser = { version = "0.25", default-features = false, features = ["std", "opentype-layout"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "tiff", "gif"] }
+rfd = "0.17"
+eframe = "0.36"
+# The local date on job sheets (app only).
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+egui_dock = "0.21"
+egui-phosphor = "0.14"
+proptest = "1"
+# The icon and the version data of the Windows program (build script).
+winresource = "0.1"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.dev.package.cut-geom]
+opt-level = 2

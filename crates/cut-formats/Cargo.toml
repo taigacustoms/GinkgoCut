@@ -1,0 +1,18 @@
+[package]
+name = "cut-formats"
+description = "GinkgoCut files: SVG import, SVG and DXF export, and the cutter languages (HPGL, CAMM-GL, GP-GL, Silhouette)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+cut-geom.workspace = true
+cut-model.workspace = true
+usvg.workspace = true
+lopdf.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

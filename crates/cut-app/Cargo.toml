@@ -1,0 +1,32 @@
+[package]
+name = "cut-app"
+description = "GinkgoCut: vinyl cutting program for print shops (egui)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "GinkgoCut"
+path = "src/main.rs"
+
+[dependencies]
+cut-geom.workspace = true
+cut-model.workspace = true
+cut-formats.workspace = true
+cut-text.workspace = true
+cut-art.workspace = true
+chrono.workspace = true
+eframe.workspace = true
+egui_dock.workspace = true
+egui-phosphor.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+rfd.workspace = true
+image.workspace = true
+
+[build-dependencies]
+winresource.workspace = true
+
+[lints]
+workspace = true

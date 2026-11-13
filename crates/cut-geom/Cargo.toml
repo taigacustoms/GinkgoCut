@@ -1,0 +1,19 @@
+[package]
+name = "cut-geom"
+description = "2D geometry for GinkgoCut: Bezier paths, flattening, polygons, boolean operations and offsets."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+geo.workspace = true
+libm.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+proptest.workspace = true
+
+[lints]
+workspace = true
