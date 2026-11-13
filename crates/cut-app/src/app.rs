@@ -8,8 +8,8 @@ use egui_dock::{DockArea, DockState, NodeIndex, Style, TabViewer};
 use crate::ribbon::Cmd;
 use crate::state::{AppState, Drag, Pending, Tool};
 
-/// The accent color of GinkgoCut (ginkgo gold).
-pub const ACCENT: Color32 = Color32::from_rgb(232, 176, 32);
+/// The accent color of GinkgoCut: the gold of the logo.
+pub const ACCENT: Color32 = Color32::from_rgb(221, 192, 80);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Tab {
@@ -60,15 +60,17 @@ fn apply_theme(ctx: &egui::Context, st: &AppState) {
     if ctx.data(|d| d.get_temp::<bool>(id)).is_none() {
         for theme in [egui::Theme::Dark, egui::Theme::Light] {
             let mut v = theme.default_visuals();
+            // The gold of the logo: darker for the dark theme, lighter for
+            // the light one.
             v.selection.bg_fill = if theme == egui::Theme::Dark {
-                Color32::from_rgb(150, 110, 10)
+                Color32::from_rgb(140, 118, 34)
             } else {
-                Color32::from_rgb(250, 215, 120)
+                Color32::from_rgb(240, 224, 160)
             };
             v.selection.stroke.color = if theme == egui::Theme::Dark {
-                Color32::from_rgb(255, 214, 110)
+                Color32::from_rgb(236, 214, 128)
             } else {
-                Color32::from_rgb(120, 80, 0)
+                Color32::from_rgb(110, 88, 10)
             };
             ctx.set_visuals_of(theme, v);
         }

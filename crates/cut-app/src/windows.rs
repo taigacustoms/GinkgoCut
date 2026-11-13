@@ -662,7 +662,10 @@ fn about_window(ctx: &egui::Context, st: &mut AppState) {
         .collapsible(false)
         .resizable(false)
         .show(ctx, |ui| {
-            ui.heading(RichText::new("GinkgoCut").color(crate::app::ACCENT));
+            ui.horizontal(|ui| {
+                ui.add(egui::Image::new(&logo_texture(ctx)).fit_to_exact_size(egui::vec2(64.0, 64.0)));
+                ui.heading(RichText::new("GinkgoCut").color(crate::app::ACCENT));
+            });
             ui.label(format!("Version {}", env!("CARGO_PKG_VERSION")));
             ui.label("Vinyl cutting for print shops.");
             ui.separator();
@@ -1105,4 +1108,17 @@ fn custom_name(m: &cut_model::Media, u: crate::settings::Units) -> String {
             if m.mat { "mat" } else { "sheet" }
         )
     }
+}
+
+/// The logo as a texture (made once).
+fn logo_texture(ctx: &egui::Context) -> egui::TextureHandle {
+    let id = egui::Id::new("logo_texture");
+    if let Some(t) = ctx.data(|d| d.get_temp::<egui::TextureHandle>(id)) {
+        return t;
+    }
+    let size = 128;
+    let img = egui::ColorImage::from_rgba_unmultiplied([size, size], &crate::icon::pixels(size as u32));
+    let t = ctx.load_texture("logo", img, egui::TextureOptions::LINEAR);
+    ctx.data_mut(|d| d.insert_temp(id, t.clone()));
+    t
 }
