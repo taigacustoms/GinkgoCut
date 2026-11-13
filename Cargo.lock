@@ -908,7 +908,7 @@ checksum = "f27ae1dd37df86211c42e150270f82743308803d90a6f6e6651cd730d5e1732f"
 
 [[package]]
 name = "cut-app"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "chrono",
  "cut-art",
@@ -928,7 +928,7 @@ dependencies = [
 
 [[package]]
 name = "cut-art"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "cut-geom",
  "cut-model",
@@ -937,7 +937,7 @@ dependencies = [
 
 [[package]]
 name = "cut-formats"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "cut-geom",
  "cut-model",
@@ -949,7 +949,7 @@ dependencies = [
 
 [[package]]
 name = "cut-geom"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "geo",
  "libm",
@@ -960,7 +960,7 @@ dependencies = [
 
 [[package]]
 name = "cut-model"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "cut-geom",
  "serde",
@@ -970,7 +970,7 @@ dependencies = [
 
 [[package]]
 name = "cut-text"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "cut-geom",
  "ttf-parser",
