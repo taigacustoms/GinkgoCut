@@ -102,7 +102,7 @@ The GinkgoCutFL installer: `tools/package-floor.ps1` makes
 
 Tests: `cargo test --workspace`. Lints: `cargo clippy --workspace --all-targets`.
 
-Windows installer (needs Inno Setup 6):
+Windows installer (needs Inno Setup 6 or 7):
 
 ```bash
 powershell -ExecutionPolicy Bypass -File tools/package-windows.ps1
