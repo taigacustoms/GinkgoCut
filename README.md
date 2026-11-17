@@ -6,6 +6,9 @@ window: a ribbon with tabs, a property bar, a docked canvas with Properties and
 Layers panels, command windows that dock at the canvas corners, a color strip
 and a status bar.
 
+The plan for the whole suite (job program, floor programs, shop server,
+barcodes) is `SUITE.md` at the root of the suite folder (two folders up).
+
 > **Status:** 0.2.0. The cutter commands follow the
 > public descriptions of each language but have **not been tried on real
 > cutters yet**. Run a Test Cut on scrap vinyl before the first real job on each
