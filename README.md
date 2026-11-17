@@ -14,6 +14,11 @@ barcodes) is `SUITE.md` at the root of the suite folder (two folders up).
 > cutters yet**. Run a Test Cut on scrap vinyl before the first real job on each
 > machine.
 
+**GinkgoCutFL**, the floor program for the computer at the cutters, is the
+crate `crates/cut-floor` (its own README): scan a job sheet, set the
+machine, cut each color, and report Done, Problem or a Request to
+Uji-Bridge.
+
 ## Features
 
 **Design**
@@ -82,11 +87,18 @@ raw / "Generic / Text Only" driver), or a file name.
 
 ## Build and run
 
-Needs Rust 1.95 or later (the MSVC toolchain on Windows).
+Needs Rust 1.95 or later (the MSVC toolchain on Windows). GinkgoCutFL
+(`cut-floor`) also needs the suite's shared crate at
+`../../Shared/shop-job` (repository `taigacustoms/shop-job`;
+`tools\sync-all.ps1` of the suite puts it there).
 
 ```bash
 cargo run --release -p cut-app
+cargo run --release -p cut-floor
 ```
+
+The GinkgoCutFL installer: `tools/package-floor.ps1` makes
+`dist/GinkgoCutFL-<version>-setup.exe`.
 
 Tests: `cargo test --workspace`. Lints: `cargo clippy --workspace --all-targets`.
 
@@ -109,6 +121,7 @@ It makes `dist/GinkgoCut-<version>-setup.exe`: a Start menu entry, the
 | `cut-text` | Font outlines for lettering, text on an arc |
 | `cut-art` | Picture trace: color reduction and auto-trace (from ShokujoDX `emb-art`) |
 | `cut-app` | The egui program (the ribbon, dock and window layout come from ShokujoDX `emb-app`) |
+| `cut-floor` | GinkgoCutFL, the floor program (uses the suite's `shop-job` crate from `../../Shared/shop-job`) |
 
 Engine crates use `cut_geom::math` for trig functions (a test checks it), so
 cut files are the same on every system.

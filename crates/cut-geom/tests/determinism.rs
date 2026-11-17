@@ -45,7 +45,11 @@ fn rust_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
 
 #[test]
 fn engine_crates_use_the_deterministic_math_functions() {
-    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    // The parent folder, not `..`: Cargo can give a `\\?\` path, where
+    // `..` is not resolved.
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("the crates folder");
     let mut found = Vec::new();
     for c in ENGINE {
         let mut files = Vec::new();

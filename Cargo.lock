@@ -736,6 +736,7 @@ checksum = "1aa79e62e7697b8e29b513a68abacf485adcd1fe8284a4316c5ae868e6633327"
 dependencies = [
  "iana-time-zone",
  "num-traits",
+ "serde",
  "windows-link",
 ]
 
@@ -933,6 +934,23 @@ dependencies = [
  "cut-geom",
  "cut-model",
  "image",
+]
+
+[[package]]
+name = "cut-floor"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "cut-formats",
+ "cut-geom",
+ "cut-model",
+ "eframe",
+ "egui-phosphor",
+ "image",
+ "serde",
+ "serde_json",
+ "shop-job",
+ "winresource",
 ]
 
 [[package]]
@@ -3498,6 +3516,16 @@ name = "shlex"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
+
+[[package]]
+name = "shop-job"
+version = "0.5.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "sif-itree"
