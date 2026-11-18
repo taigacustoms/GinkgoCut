@@ -1,0 +1,5 @@
+# The C runtime is part of the programs (static), so a Windows computer
+# needs no Visual C++ runtime (VCRUNTIME140.dll) to start GinkgoCut or
+# GinkgoCutFL.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

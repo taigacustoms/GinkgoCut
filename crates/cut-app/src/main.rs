@@ -61,6 +61,7 @@ fn main() -> eframe::Result {
         .with_icon(icon::window_icon());
     let options = eframe::NativeOptions {
         viewport,
+        wgpu_options: graphics(),
         ..Default::default()
     };
     eframe::run_native(
@@ -68,4 +69,20 @@ fn main() -> eframe::Result {
         options,
         Box::new(|cc| Ok(Box::new(app::GinkgoApp::new(cc, open)))),
     )
+}
+
+/// The graphics setup. On Windows the window draws with DirectX 12 (OpenGL
+/// if DirectX 12 fails), not Vulkan: some Intel Vulkan drivers crash at the
+/// start. The environment variable `WGPU_BACKEND` (for example `vulkan`)
+/// still chooses another one.
+fn graphics() -> eframe::WgpuConfiguration {
+    #[allow(unused_mut)]
+    let mut config = eframe::WgpuConfiguration::default();
+    #[cfg(windows)]
+    if std::env::var_os("WGPU_BACKEND").is_none()
+        && let eframe::egui_wgpu::WgpuSetup::CreateNew(setup) = &mut config.wgpu_setup
+    {
+        setup.instance_descriptor.backends = eframe::wgpu::Backends::DX12 | eframe::wgpu::Backends::GL;
+    }
+    config
 }
