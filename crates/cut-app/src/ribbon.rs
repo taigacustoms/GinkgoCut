@@ -102,6 +102,7 @@ pub enum Cmd {
     PrintPage,
     JobInfo,
     JobSheet,
+    SaveToJob,
     Quote,
     Cut,
     Copy,
@@ -221,6 +222,11 @@ impl Cmd {
                 ph::CLIPBOARD_TEXT,
                 "Job Info",
                 "Job number, customer and your own fields for the job sheet.",
+            ),
+            SaveToJob => (
+                ph::TRAY_ARROW_UP,
+                "Save to Job",
+                "Save the design, the job sheet (Letter) and the 4 × 6 label with the barcode into the folder of the part on the job server. Uji-Bridge and GinkgoCutFL find them there.",
             ),
             JobSheet => (
                 ph::FILE_TEXT,
@@ -738,7 +744,11 @@ const CUT: &[Panel] = &[
     },
     Panel {
         title: "Job",
-        items: &[Large(Cmd::JobSheet), Small(&[Cmd::JobInfo, Cmd::Quote])],
+        items: &[
+            Large(Cmd::SaveToJob),
+            Large(Cmd::JobSheet),
+            Small(&[Cmd::JobInfo, Cmd::Quote]),
+        ],
     },
 ];
 
@@ -1188,6 +1198,7 @@ fn file_menu(ui: &mut egui::Ui, st: &mut AppState) {
     item(ui, st, Cmd::CutWindow, "Send to Cutter…");
     item(ui, st, Cmd::SaveCutFile, "Save Cut File…");
     item(ui, st, Cmd::TestCut, "Test Cut");
+    item(ui, st, Cmd::SaveToJob, "Save to Job");
     item(ui, st, Cmd::JobSheet, "Job Sheet…");
     item(ui, st, Cmd::PrintPage, "Print Page (Print and Cut)…");
     ui.separator();

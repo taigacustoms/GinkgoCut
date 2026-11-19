@@ -157,26 +157,36 @@ fn shortcuts(ctx: &egui::Context, st: &mut AppState) {
         }
         st.drag = Drag::None;
     }
-    // Arrows move the selection 1 mm (Shift: 10 mm).
-    let (dx, dy, big) = ctx.input(|i| {
+    // Arrows move the selection 1 mm (Shift: 10 mm), only while the key is
+    // down: a press moves once, the key repeat moves on, and a repeat that
+    // comes in the same frame as the key-up is dropped, so the art stops at
+    // once (Silhouette Studio goes on moving). One hold is one Undo step.
+    let (dx, dy, big, any_down) = ctx.input(|i| {
         let mut d = (0.0, 0.0);
-        if i.key_pressed(Key::ArrowLeft) {
-            d.0 -= 1.0;
+        let mut down = false;
+        for (key, v) in [
+            (Key::ArrowLeft, (-1.0, 0.0)),
+            (Key::ArrowRight, (1.0, 0.0)),
+            (Key::ArrowUp, (0.0, -1.0)),
+            (Key::ArrowDown, (0.0, 1.0)),
+        ] {
+            down |= i.key_down(key);
+            if i.key_pressed(key) && i.key_down(key) {
+                d.0 += v.0;
+                d.1 += v.1;
+            }
         }
-        if i.key_pressed(Key::ArrowRight) {
-            d.0 += 1.0;
-        }
-        if i.key_pressed(Key::ArrowUp) {
-            d.1 -= 1.0;
-        }
-        if i.key_pressed(Key::ArrowDown) {
-            d.1 += 1.0;
-        }
-        (d.0, d.1, i.modifiers.shift)
+        (d.0, d.1, i.modifiers.shift, down)
     });
     if (dx != 0.0 || dy != 0.0) && !st.movable().is_empty() {
         let k = if big { 10.0 } else { 1.0 };
-        st.move_selection("Nudge", cut_geom::Point::new(dx * k, dy * k));
+        let ids = st.movable();
+        let t = cut_geom::Transform::translate(dx * k, dy * k);
+        st.doc.edit_merged("Nudge", "nudge", |d| d.transform(&ids, &t));
+        st.nudging = true;
+    } else if st.nudging && !any_down {
+        st.doc.end_merge();
+        st.nudging = false;
     }
 }
 
@@ -298,5 +308,166 @@ impl eframe::App for GinkgoApp {
                 .show_leaf_collapse_buttons(false)
                 .show_inside(ui, st);
         });
+    }
+}
+
+#[cfg(test)]
+mod arrow_tests {
+    use super::*;
+    use cut_geom::{BBox, Path, Point};
+
+    fn key(k: Key, pressed: bool, repeat: bool) -> egui::Event {
+        egui::Event::Key {
+            key: k,
+            physical_key: None,
+            pressed,
+            repeat,
+            modifiers: Modifiers::NONE,
+        }
+    }
+
+    fn frame(ctx: &egui::Context, st: &mut AppState, events: Vec<egui::Event>) {
+        let input = egui::RawInput {
+            events,
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| shortcuts(ui.ctx(), st));
+        out.textures_delta.clear();
+    }
+
+    #[test]
+    fn arrows_stop_when_the_key_is_up() {
+        let ctx = egui::Context::default();
+        let mut st = AppState::new(crate::settings::Settings::default());
+        st.add_shape("A", Path::rect(BBox::new(Point::new(0.0, 0.0), Point::new(10.0, 10.0))));
+        st.selection = st.design().objects.iter().map(|o| o.id).collect();
+        let x = |st: &AppState| st.selection_bbox().unwrap().min.x;
+        let x0 = x(&st);
+        frame(&ctx, &mut st, vec![key(Key::ArrowRight, true, false)]);
+        frame(&ctx, &mut st, vec![key(Key::ArrowRight, true, true)]);
+        assert!((x(&st) - x0 - 2.0).abs() < 1e-9, "a press and a repeat: 2 mm");
+        // A late repeat in the same frame as the key-up: no move.
+        frame(
+            &ctx,
+            &mut st,
+            vec![key(Key::ArrowRight, true, true), key(Key::ArrowRight, false, false)],
+        );
+        frame(&ctx, &mut st, vec![]);
+        assert!((x(&st) - x0 - 2.0).abs() < 1e-9, "nothing after the key is up");
+        // The hold is one Undo step.
+        st.doc.undo();
+        assert!((x(&st) - x0).abs() < 1e-9);
+    }
+}
+
+/// Speed of large designs (G2): `cargo test --release -p cut-app speed --
+/// --ignored --nocapture`. Times the work of a frame after a change.
+#[cfg(test)]
+mod speed_tests {
+    use std::time::Instant;
+
+    use super::*;
+    use cut_geom::Point;
+
+    fn report(st: &mut AppState, what: &str) {
+        let t = Instant::now();
+        let n = st.shapes().len();
+        let flatten = t.elapsed();
+        let t = Instant::now();
+        let _ = st.preview_job();
+        let job = t.elapsed();
+        st.selection = st.design().objects.iter().map(|o| o.id).collect();
+        let t = Instant::now();
+        st.move_selection("Nudge", Point::new(1.0, 0.0));
+        let _ = st.shapes().len();
+        let nudge = t.elapsed();
+        let t = Instant::now();
+        let pages = crate::jobsheet::pages(st);
+        let sheet = t.elapsed();
+        println!(
+            "{what}: {n} objects; flatten {flatten:?}, cut preview {job:?}, nudge + redraw data {nudge:?}, job sheet {sheet:?} ({} pages)",
+            pages.len()
+        );
+    }
+
+    #[test]
+    #[ignore]
+    fn speed_of_500_letters_and_a_large_trace() {
+        let font = std::fs::read(r"C:\Windows\Fonts\arial.ttf").expect("Arial");
+        let mut st = AppState::new(crate::settings::Settings::default());
+        let layout = cut_text::Layout {
+            height_mm: 20.0,
+            spacing: 0.05,
+            line_spacing: 1.2,
+            align: 0,
+        };
+        let line = "LUCKY STAR PRINTING SALINA";
+        let t = Instant::now();
+        let mut letters = 0;
+        for row in 0..22 {
+            let glyphs = cut_text::glyph_paths(&font, 0, line, &layout).unwrap();
+            let to = cut_geom::Transform::translate(10.0, 10.0 + f64::from(row) * 30.0);
+            let paths: Vec<_> = glyphs.into_iter().map(|g| g.transformed(&to)).collect();
+            letters += paths.len();
+            st.doc.edit("Add", |d| {
+                for p in paths {
+                    d.add(cut_model::Object {
+                        id: cut_model::ObjectId(0),
+                        name: "Letter".into(),
+                        kind: cut_model::ObjectKind::Shape,
+                        path: p,
+                        color: cut_model::Rgb::BLACK,
+                        visible: true,
+                        locked: false,
+                        cut: true,
+                        print: false,
+                    });
+                }
+            });
+        }
+        println!("{letters} letters made in {:?}", t.elapsed());
+        report(&mut st, "letters");
+
+        // A large picture with many spots in 4 colors.
+        let (w, h) = (2400u32, 1600u32);
+        let mut img = image::RgbaImage::from_pixel(w, h, image::Rgba([255, 255, 255, 255]));
+        let colors = [[200, 30, 40], [20, 60, 180], [30, 140, 60], [20, 20, 20]];
+        let mut seed: u64 = 12345;
+        let mut rnd = |m: u32| {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((seed >> 33) % u64::from(m)) as u32
+        };
+        for k in 0..900 {
+            let (cx, cy, r) = (rnd(w), rnd(h), 6 + rnd(40));
+            let c = colors[k % 4];
+            for y in cy.saturating_sub(r)..(cy + r).min(h) {
+                for x in cx.saturating_sub(r)..(cx + r).min(w) {
+                    let (dx, dy) = (f64::from(x) - f64::from(cx), f64::from(y) - f64::from(cy));
+                    if dx * dx + dy * dy <= f64::from(r * r) {
+                        img.put_pixel(x, y, image::Rgba([c[0], c[1], c[2], 255]));
+                    }
+                }
+            }
+        }
+        let t = Instant::now();
+        let traced = cut_art::trace(&img, &cut_art::TraceOptions::default());
+        println!("trace of {w} x {h} px: {:?}", t.elapsed());
+        let mut st = AppState::new(crate::settings::Settings::default());
+        st.doc.edit("Trace", |d| {
+            for (c, p) in traced.shapes {
+                d.add(cut_model::Object {
+                    id: cut_model::ObjectId(0),
+                    name: "Trace".into(),
+                    kind: cut_model::ObjectKind::Shape,
+                    path: p,
+                    color: c,
+                    visible: true,
+                    locked: false,
+                    cut: true,
+                    print: false,
+                });
+            }
+        });
+        report(&mut st, "trace");
     }
 }

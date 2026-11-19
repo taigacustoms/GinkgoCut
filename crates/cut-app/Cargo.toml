@@ -24,6 +24,8 @@ serde.workspace = true
 serde_json.workspace = true
 rfd.workspace = true
 image.workspace = true
+# The parts of a job from Uji-Bridge (part.json) and the barcode.
+shop-job = { path = "../../../../Shared/shop-job" }
 
 [build-dependencies]
 winresource.workspace = true

@@ -24,6 +24,7 @@ impl AppState {
             Cmd::ClearGuides => !self.design().guides.is_empty(),
             Cmd::RemoveMarks => self.design().marks.is_some(),
             Cmd::AddMarks | Cmd::PrintPage | Cmd::JobSheet => !self.design().objects.is_empty(),
+            Cmd::SaveToJob => self.part.is_some(),
             Cmd::TextToShape => self.selected().iter().any(|o| o.is_text()),
             Cmd::Weld | Cmd::Combine | Cmd::Subtract | Cmd::Intersect | Cmd::Exclude => shapes >= 2,
             Cmd::BreakApart => shapes >= 1,
@@ -139,6 +140,7 @@ impl AppState {
             Cmd::PrintPage => crate::printcut::print_page(self),
             Cmd::JobInfo => self.windows.job_info = !self.windows.job_info,
             Cmd::JobSheet => crate::jobsheet::save(self),
+            Cmd::SaveToJob => self.save_to_job(),
             Cmd::Quote => self.windows.quote = !self.windows.quote,
             Cmd::Cut => {
                 self.copy();
@@ -746,6 +748,10 @@ impl AppState {
     /// Opens a design, or imports artwork (from Open, the command line or a
     /// file dropped on the window).
     pub fn open_any(&mut self, path: &std::path::Path) {
+        if let Some(folder) = crate::part::part_folder(path) {
+            self.open_part(&folder);
+            return;
+        }
         let ext = path
             .extension()
             .and_then(|e| e.to_str())
@@ -766,6 +772,7 @@ impl AppState {
             Ok(d) => {
                 self.doc = cut_model::Doc::new(d);
                 self.file = Some(path.to_path_buf());
+                self.part = crate::part::link_for_design(path);
                 self.selection.clear();
                 self.fit_requested = true;
                 self.add_recent(path);
@@ -806,6 +813,7 @@ impl AppState {
         design.media = d.media.clone();
         self.doc = cut_model::Doc::new(design);
         self.file = None;
+        self.part = None;
         self.selection.clear();
         self.fit_requested = true;
         let mut s = self.settings.clone();

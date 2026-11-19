@@ -164,11 +164,23 @@ pub fn pages(st: &mut AppState) -> Vec<Page> {
     } else {
         st.settings.shop_name.clone()
     };
+    // A part of a job: its barcode at the top right (a floor scanner opens
+    // the part from it), the shop name and the date at its left.
+    let mut text_right = right;
+    if let Some(link) = st.part.clone() {
+        let code = link.barcode();
+        let module = 0.33;
+        let bw = crate::part::barcode_width(&code, module);
+        crate::part::barcode(&mut p, &code, right - bw, 5.0, module, 11.0);
+        let cw = pdf_out::text_width(&code, 8.0, true);
+        p.text(right - bw / 2.0 - cw / 2.0, 19.8, 8.0, true, INK, &code);
+        text_right = right - bw - 3.0;
+    }
     let w = pdf_out::text_width(&shop, 11.0, true);
-    p.text(right - w, 16.0, 11.0, true, INK, &shop);
+    p.text(text_right - w, 16.0, 11.0, true, INK, &shop);
     let date = today();
     let w = pdf_out::text_width(&date, 9.0, false);
-    p.text(right - w, 21.0, 9.0, false, GRAY, &date);
+    p.text(text_right - w, 21.0, 9.0, false, GRAY, &date);
     p.line(Point::new(MARGIN, 24.0), Point::new(right, 24.0), INK, 0.4);
     // Job fields, two columns.
     let mut y = 31.0;

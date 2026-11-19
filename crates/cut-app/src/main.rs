@@ -15,6 +15,7 @@ mod icon;
 mod jobsheet;
 mod materials_ui;
 mod panels;
+mod part;
 mod printcut;
 mod quote_ui;
 mod reshape;
@@ -29,7 +30,8 @@ use eframe::egui;
 const USAGE: &str = "Use: GinkgoCut [<file>]
 
   <file>     open a GinkgoCut design (.gcut), import artwork (SVG, PDF,
-             AI, DXF, PLT, EMF, WMF) or trace a picture (PNG, JPG…)
+             AI, DXF, PLT, EMF, WMF), trace a picture (PNG, JPG…), or open
+             a part of a job from Uji-Bridge (its part.json or its folder)
   --version  write the version and stop
   --help     write this text and stop";
 

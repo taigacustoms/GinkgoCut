@@ -9,7 +9,7 @@ and a status bar.
 The plan for the whole suite (job program, floor programs, shop server,
 barcodes) is `SUITE.md` at the root of the suite folder (two folders up).
 
-> **Status:** 0.2.0. The cutter commands follow the
+> **Status:** 0.3.0. The cutter commands follow the
 > public descriptions of each language but have **not been tried on real
 > cutters yet**. Run a Test Cut on scrap vinyl before the first real job on each
 > machine.
@@ -18,6 +18,20 @@ barcodes) is `SUITE.md` at the root of the suite folder (two folders up).
 crate `crates/cut-floor` (its own README): scan a job sheet, set the
 machine, cut each color, and report Done, Problem or a Request to
 Uji-Bridge.
+
+## Parts from Uji-Bridge
+
+**Send to GinkgoCut** in Uji-Bridge opens GinkgoCut with the part: its
+saved design, or a new design with all its art and the job details (Job
+Info). The title shows the part, for example "Part 1042-01". Make the
+layout, then **Save to Job** (Job tab, or the File menu): the design
+(`design.gcut`), the job sheet on Letter with the barcode (`sheet.pdf`) and
+a 4 × 6 label for the thermal printer (`sheet-4x6.pdf`) go into the part
+folder on the job server. Uji-Bridge shows them on the part (Nest Sheet,
+4×6 Label); GinkgoCutFL opens the part when its barcode is scanned.
+
+GinkgoCut can also open a part by hand: open its `part.json`, or its
+`design.gcut`.
 
 ## Features
 
@@ -40,6 +54,8 @@ Uji-Bridge.
   step and repeat.
 - Rulers, guides (drag from a ruler) and snapping to guides and to other
   objects (hold Alt to move freely).
+- Arrow keys move the selection 1 mm (Shift: 10 mm) only while the key is
+  down: it stops at once when the key is up. One hold is one Undo step.
 
 **Materials**
 - A vinyl library: Oracal 651, 631, 751, 951, 8300; Siser EasyWeed,

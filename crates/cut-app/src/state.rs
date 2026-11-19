@@ -358,6 +358,10 @@ pub struct AppState {
     /// The lines that the current move snaps to (shown while it lasts).
     pub snap_hint: Vec<cut_model::Guide>,
     pub new_draft: Option<NewDraft>,
+    /// The part of a job (from Uji-Bridge) that this design is for.
+    pub part: Option<crate::part::PartLink>,
+    /// The arrow keys are moving the selection (one Undo step for a hold).
+    pub nudging: bool,
 }
 
 impl AppState {
@@ -420,6 +424,8 @@ impl AppState {
             quote_on_sheet: false,
             snap_hint: Vec::new(),
             new_draft: None,
+            part: None,
+            nudging: false,
         }
     }
 
@@ -516,11 +522,14 @@ impl AppState {
     }
 
     pub fn window_title(&self) -> String {
-        let name = self
-            .file
-            .as_ref()
-            .and_then(|f| f.file_stem())
-            .map_or("Untitled".to_string(), |s| s.to_string_lossy().into_owned());
+        let name = match &self.part {
+            Some(p) => format!("Part {} ({})", p.barcode(), p.ticket.customer.trim()),
+            None => self
+                .file
+                .as_ref()
+                .and_then(|f| f.file_stem())
+                .map_or("Untitled".to_string(), |s| s.to_string_lossy().into_owned()),
+        };
         let star = if self.doc.is_modified() { "*" } else { "" };
         format!("{name}{star} - GinkgoCut {}", env!("CARGO_PKG_VERSION"))
     }
