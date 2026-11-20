@@ -49,12 +49,15 @@ fn text_window(ctx: &egui::Context, st: &mut AppState) {
     let title = format!("{}  {}", ph::TEXT_T, if editing { "Edit Text" } else { "Text" });
     docked_window(ctx, st, title, "text_window", &mut open).show(ctx, |ui| {
         ui.set_width(300.0);
-        ui.add(
-            egui::TextEdit::multiline(&mut st.text.text)
-                .desired_rows(3)
-                .desired_width(f32::INFINITY)
-                .hint_text("Type the text"),
-        );
+        // The text is typed on the canvas (`canvas::text_box`).
+        let hint = if st.text_inline {
+            "Type the text in the box on the canvas."
+        } else if editing {
+            "Double-click the text, or click Edit Text, to type in it."
+        } else {
+            "Click the canvas with the Text tool to type a text."
+        };
+        ui.label(RichText::new(hint).weak());
         let fonts = st.font_list();
         let label = fonts
             .as_ref()
@@ -83,6 +86,10 @@ fn text_window(ctx: &egui::Context, st: &mut AppState) {
                 .show_ui(ui, |ui| {
                     ui.add(egui::TextEdit::singleline(&mut filter).hint_text("Search"));
                     if let Some(fs) = &fonts {
+                        // Each name in its own font. A font is read only
+                        // when its row shows (`fontview`).
+                        st.font_previews.poll();
+                        ui.spacing_mut().item_spacing.y = 0.0;
                         let f_low = filter.to_lowercase();
                         for f in fs
                             .iter()
@@ -90,7 +97,7 @@ fn text_window(ctx: &egui::Context, st: &mut AppState) {
                         {
                             let file = f.file.to_string_lossy().into_owned();
                             let on = file == st.text.font && f.face == st.text.face;
-                            if ui.selectable_label(on, f.label()).clicked() {
+                            if st.font_previews.row(ui, f, on).clicked() {
                                 st.text.font = file;
                                 st.text.face = f.face;
                             }
@@ -199,12 +206,36 @@ fn text_window(ctx: &egui::Context, st: &mut AppState) {
         }
         ui.separator();
         ui.horizontal(|ui| {
-            let text = if editing { "Apply" } else { "Add Text" };
-            if ui
-                .add_enabled(!st.text.text.trim().is_empty(), egui::Button::new(text))
-                .clicked()
-            {
-                st.apply_text();
+            if st.text_inline {
+                if ui
+                    .button("Done")
+                    .on_hover_text("Keep the text that is typed on the canvas.")
+                    .clicked()
+                {
+                    st.finish_text(true);
+                }
+                if ui.button("Cancel").on_hover_text("Throw the typing away.").clicked() {
+                    st.finish_text(false);
+                }
+                return;
+            }
+            if editing {
+                if ui
+                    .add_enabled(!st.text.text.trim().is_empty(), egui::Button::new("Apply"))
+                    .on_hover_text("Give the selected text these settings.")
+                    .clicked()
+                {
+                    st.apply_text();
+                }
+                if ui
+                    .button("Edit Text")
+                    .on_hover_text("Type in the text on the canvas.")
+                    .clicked()
+                    && let Some(id) = st.text.target
+                {
+                    st.selection = vec![id];
+                    st.open_text_editor();
+                }
             }
             if editing
                 && ui
@@ -441,9 +472,10 @@ fn cutter_window(ctx: &egui::Context, st: &mut AppState) {
         ui.label(RichText::new("Ports").strong());
         ui.label(
             RichText::new(
-                "COM3 (USB-serial, the baud rate as in Device Manager); \\\\localhost\\Cutter (a shared printer with a \
-                 \"Generic / Text Only\" or raw driver); or a file name. Cricut machines take no direct commands: use \
-                 File > Export for Cricut.",
+                "COM3 (USB-serial, the baud rate as in Device Manager); the name of a printer (a USB cutter that \
+                 Windows shows as \"USB Printing Support\": add a \"Generic / Text Only\" printer on its USB port, then \
+                 choose it with Printer; it gets the commands as a RAW job); or a file name. Cricut machines take no \
+                 direct commands: use File > Export for Cricut.",
             )
             .weak()
             .small(),
@@ -475,7 +507,24 @@ fn cutter_fields(ui: &mut egui::Ui, c: &mut CutterProfile) {
             });
         ui.end_row();
         ui.label("Port");
-        ui.add(egui::TextEdit::singleline(&mut c.port).hint_text("COM3"));
+        ui.horizontal(|ui| {
+            ui.add(egui::TextEdit::singleline(&mut c.port).hint_text("COM3"))
+                .on_hover_text("COM3, the printer of a USB cutter (choose it with Printer), or a file.");
+            // A USB cutter that Windows sees as a printer takes its printer
+            // name. The list is read only while the menu is open.
+            ui.menu_button(format!("{}  Printer", ph::PRINTER), |ui| {
+                let names = cut_formats::port::printer_names();
+                if names.is_empty() {
+                    ui.label("No printers on this computer.");
+                }
+                for n in names {
+                    if ui.selectable_label(c.port.trim() == n, &n).clicked() {
+                        c.port = n;
+                        ui.close();
+                    }
+                }
+            });
+        });
         ui.end_row();
         let (speed_tip, force_tip) = match c.language {
             Language::Hpgl => (

@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.3.1"
+version = "0.3.4"
 edition = "2024"
 rust-version = "1.95"
 license = "GPL-3.0-or-later"
@@ -35,6 +35,8 @@ egui-phosphor = "0.14"
 proptest = "1"
 # The icon and the version data of the Windows program (build script).
 winresource = "0.1"
+# RAW print jobs to a cutter that Windows sees as a printer (Windows only).
+printers = "2.3"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

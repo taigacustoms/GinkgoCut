@@ -568,8 +568,84 @@ impl AppState {
                 target: Some(o.id),
                 at: Point::new(spec.placement.e, spec.placement.f),
             };
+            self.text_inline = true;
+            self.text_focus = true;
+            self.text_ghost = None;
         }
         self.windows.text = true;
+    }
+
+    /// Starts a new text at `at`: the user types it in a box on the canvas.
+    pub fn start_text_at(&mut self, at: Point) {
+        self.text.at = at;
+        self.text.target = None;
+        self.text.text.clear();
+        self.text_inline = true;
+        self.text_focus = true;
+        self.text_ghost = None;
+        self.windows.text = true;
+    }
+
+    /// Ends the typing on the canvas. `keep`: make the text (one Undo
+    /// step); otherwise the typing is thrown away. Empty text makes nothing.
+    pub fn finish_text(&mut self, keep: bool) {
+        if !self.text_inline {
+            return;
+        }
+        self.text_inline = false;
+        self.text_focus = false;
+        self.text_ghost = None;
+        if keep && !self.text.text.trim().is_empty() {
+            self.apply_text();
+        } else if let Some(o) = self.text.target.and_then(|id| self.design().get(id))
+            && let ObjectKind::Text(spec) = &o.kind
+        {
+            // The draft shows the text as it is again.
+            self.text.text = spec.text.clone();
+        }
+    }
+
+    /// The outline of the text that is typed, where it will be (mm). It is
+    /// made again only when the draft changes.
+    pub fn text_ghost(&mut self) -> Option<Path> {
+        if let Some((d, p)) = &self.text_ghost
+            && *d == self.text
+        {
+            return p.clone();
+        }
+        let p = self.text_spec().ok().map(|(_, p)| p);
+        self.text_ghost = Some((self.text.clone(), p.clone()));
+        p
+    }
+
+    /// The spec of the draft text and its outline where it goes.
+    fn text_spec(&mut self) -> Result<(TextSpec, Path), &'static str> {
+        let t = self.text.clone();
+        if t.font.is_empty() {
+            return Err("Choose a font first.");
+        }
+        let placement = match t.target.and_then(|id| self.design().get(id)) {
+            Some(Object {
+                kind: ObjectKind::Text(old),
+                ..
+            }) => old.placement,
+            _ => Transform::translate(t.at.x, t.at.y),
+        };
+        let spec = TextSpec {
+            text: t.text.clone(),
+            font_file: t.font.clone(),
+            face: t.face,
+            height_mm: t.height_mm,
+            spacing: t.spacing,
+            line_spacing: t.line_spacing,
+            align: t.align,
+            weld: t.weld,
+            arc_mm: t.arc_mm,
+            placement,
+        };
+        let outline = self.text_outline(&spec).ok_or("The font cannot be read.")?;
+        let path = outline.transformed(&placement);
+        Ok((spec, path))
     }
 
     /// The outline of a text, in layout coordinates (top left at 0, 0).
@@ -596,34 +672,13 @@ impl AppState {
     /// target.
     pub fn apply_text(&mut self) {
         let t = self.text.clone();
-        if t.font.is_empty() {
-            self.message = "Choose a font first.".into();
-            return;
-        }
-        let placement = match t.target.and_then(|id| self.design().get(id)) {
-            Some(Object {
-                kind: ObjectKind::Text(old),
-                ..
-            }) => old.placement,
-            _ => Transform::translate(t.at.x, t.at.y),
+        let (spec, path) = match self.text_spec() {
+            Ok(v) => v,
+            Err(m) => {
+                self.message = m.into();
+                return;
+            }
         };
-        let spec = TextSpec {
-            text: t.text.clone(),
-            font_file: t.font.clone(),
-            face: t.face,
-            height_mm: t.height_mm,
-            spacing: t.spacing,
-            line_spacing: t.line_spacing,
-            align: t.align,
-            weld: t.weld,
-            arc_mm: t.arc_mm,
-            placement,
-        };
-        let Some(outline) = self.text_outline(&spec) else {
-            self.message = "The font cannot be read.".into();
-            return;
-        };
-        let path = outline.transformed(&placement);
         let mut s = self.settings.clone();
         s.last_font = t.font.clone();
         self.set_settings(s);
@@ -1166,5 +1221,55 @@ mod tests {
         // It cuts: inner shapes (the counters of letters) first.
         let job = cut_model::job::build(st.design(), &Default::default());
         assert!(job.panels[0].lines.len() >= 10);
+    }
+
+    #[test]
+    fn text_typed_on_the_canvas_is_one_undo_step() {
+        let font = std::path::Path::new(&std::env::var("WINDIR").unwrap_or_default()).join("Fonts/arial.ttf");
+        if !font.exists() {
+            eprintln!("no Arial; test skipped");
+            return;
+        }
+        let mut st = AppState::new(crate::settings::Settings::default());
+        st.text.font = font.to_string_lossy().into_owned();
+        st.text.height_mm = 30.0;
+        // A click with the Text tool opens an empty box; nothing is made yet.
+        st.start_text_at(Point::new(10.0, 20.0));
+        assert!(st.text_inline && st.text_focus && st.text.text.is_empty());
+        for ch in "SIGN".chars() {
+            st.text.text.push(ch);
+            // The canvas shows the text in its font while it is typed.
+            let g = st.text_ghost().unwrap().control_bbox().unwrap();
+            assert!((g.min.x - 10.0).abs() < 3.0 && (g.min.y - 20.0).abs() < 0.5, "{g:?}");
+        }
+        assert!(
+            st.design().objects.is_empty() && !st.doc.can_undo(),
+            "typing changes no design"
+        );
+        st.finish_text(true);
+        assert!(!st.text_inline && st.text_ghost.is_none());
+        assert_eq!(st.design().objects.len(), 1);
+        assert_eq!(st.doc.undo_name(), Some("Add Text"));
+        // Change it: Escape throws the typing away, Enter keeps it.
+        st.open_text_editor();
+        assert!(st.text_inline && st.text.text == "SIGN");
+        st.text.text = "OOPS".into();
+        st.finish_text(false);
+        assert_eq!(st.text.text, "SIGN", "the draft is the text again");
+        assert_eq!(st.doc.undo_name(), Some("Add Text"), "no change");
+        st.open_text_editor();
+        st.text.text = "SIGNS
+TOO"
+        .into();
+        st.finish_text(true);
+        assert_eq!(st.design().objects.len(), 1);
+        assert_eq!(st.doc.undo_name(), Some("Edit Text"));
+        assert!(st.doc.undo());
+        assert_eq!(st.doc.undo_name(), Some("Add Text"), "one step for the whole edit");
+        // An empty box makes nothing.
+        st.start_text_at(Point::new(50.0, 50.0));
+        st.text.text = "  ".into();
+        st.finish_text(true);
+        assert_eq!(st.design().objects.len(), 1);
     }
 }

@@ -151,15 +151,18 @@ fn top_bar(ui: &mut egui::Ui, app: &mut FlApp) {
                 .font(egui::TextStyle::Heading)
                 .desired_width(360.0),
         );
+        // Enter (the scanner sends it after the code) takes the focus away.
+        // Check it before the focus comes back below: after that, egui no
+        // longer sees that the field lost the focus.
+        if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+            let t = std::mem::take(&mut app.scan_text);
+            app.scan(&t);
+        }
         // The scanner types into this field: it has the focus when no other
         // field has it.
         let other_focus = ui.ctx().memory(|m| m.focused()).is_some_and(|id| id != r.id);
         if !other_focus && app.modal.is_none() {
             r.request_focus();
-        }
-        if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-            let t = std::mem::take(&mut app.scan_text);
-            app.scan(&t);
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui
@@ -1240,8 +1243,9 @@ pub fn modals(ctx: &egui::Context, app: &mut FlApp) {
                         .desired_width(300.0)
                         .hint_text("First name"),
                 );
-                r.request_focus();
+                // Enter first: after request_focus, the lost focus is gone.
                 let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                r.request_focus();
                 if (ui
                     .add_enabled(!name.trim().is_empty(), egui::Button::new(RichText::new("OK").strong()))
                     .clicked()
@@ -1270,6 +1274,28 @@ pub fn modals(ctx: &egui::Context, app: &mut FlApp) {
     }
 }
 
+/// A menu of the printers of this computer: a USB cutter that Windows sees
+/// as a printer (the Vevor: "USB Printing Support") takes its printer name
+/// as the port. The list is read only while the menu is open. True if the
+/// port changed.
+fn printer_menu(ui: &mut egui::Ui, port: &mut String) -> bool {
+    let mut changed = false;
+    ui.menu_button(format!("{}  Printer", ph::PRINTER), |ui| {
+        let names = cut_formats::port::printer_names();
+        if names.is_empty() {
+            ui.label("No printers on this computer.");
+        }
+        for n in names {
+            if ui.selectable_label(port.trim() == n, &n).clicked() {
+                *port = n;
+                changed = true;
+                ui.close();
+            }
+        }
+    });
+    changed
+}
+
 /// The settings window: the job server, the cutter ports, the look.
 pub fn settings_window(ctx: &egui::Context, app: &mut FlApp) {
     if !app.show_settings {
@@ -1288,12 +1314,17 @@ pub fn settings_window(ctx: &egui::Context, app: &mut FlApp) {
         });
         ui.separator();
         ui.label(RichText::new("Cutters").strong());
-        ui.label(RichText::new("The port: COM3, or a shared printer set to raw data (\\\\localhost\\Cutter), or a file.").small().weak());
-        egui::Grid::new("ports").num_columns(3).striped(true).show(ui, |ui| {
+        ui.label(
+            RichText::new("The port: COM3, or the printer of a USB cutter (choose it with Printer), or a file.")
+                .small()
+                .weak(),
+        );
+        egui::Grid::new("ports").num_columns(4).striped(true).show(ui, |ui| {
             for c in &mut app.settings.cutters {
                 ui.label(&c.name);
                 ui.label(RichText::new(c.language.name()).small().weak());
                 changed |= ui.add(egui::TextEdit::singleline(&mut c.port).desired_width(160.0).hint_text("COM3")).changed();
+                changed |= printer_menu(ui, &mut c.port);
                 ui.end_row();
             }
         });
@@ -1345,6 +1376,68 @@ mod tests {
             });
             out.textures_delta.clear();
         }
+    }
+
+    /// One frame with these input events.
+    fn frame_with(app: &mut FlApp, ctx: &egui::Context, events: Vec<egui::Event>) {
+        let input = egui::RawInput {
+            events,
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            show(ui, app);
+            modals(ui.ctx(), app);
+        });
+        out.textures_delta.clear();
+    }
+
+    fn enter() -> egui::Event {
+        egui::Event::Key {
+            key: egui::Key::Enter,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        }
+    }
+
+    /// A USB scanner types the code and then Enter, as a keyboard does.
+    /// The part must open (in 0.1.2 the code stayed in the field).
+    #[test]
+    fn a_scanned_code_and_enter_opens_the_part() {
+        let ctx = egui::Context::default();
+        let (_office, n, root) = server_with_part("scan-enter");
+        let s = Settings {
+            operator: "Ana".into(),
+            ..Default::default()
+        };
+        let mut app = FlApp::new(s, Some(root.clone()));
+        frames(&mut app, &ctx, 2);
+        let code = format!("{n}-01");
+        frame_with(&mut app, &ctx, vec![egui::Event::Text(code.clone())]);
+        assert_eq!(app.scan_text, code);
+        frame_with(&mut app, &ctx, vec![enter()]);
+        assert!(app.scan_text.is_empty());
+        assert_eq!(app.open.as_ref().map(|o| o.loaded.code()), Some(code));
+        // The field has the focus again, for the next scan.
+        frames(&mut app, &ctx, 2);
+        frame_with(&mut app, &ctx, vec![egui::Event::Text("x".into())]);
+        assert_eq!(app.scan_text, "x");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Enter in the name window saves the name (before, only OK did).
+    #[test]
+    fn enter_saves_the_operator_name() {
+        let ctx = egui::Context::default();
+        let mut app = FlApp::new(Settings::default(), None);
+        frames(&mut app, &ctx, 2);
+        assert!(matches!(app.modal, Some(Modal::Operator { .. })));
+        frame_with(&mut app, &ctx, vec![egui::Event::Text("Ana".into())]);
+        frame_with(&mut app, &ctx, vec![enter()]);
+        frames(&mut app, &ctx, 1);
+        assert!(app.modal.is_none());
+        assert_eq!(app.settings.operator, "Ana");
     }
 
     #[test]

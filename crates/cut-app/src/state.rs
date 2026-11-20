@@ -362,6 +362,14 @@ pub struct AppState {
     pub part: Option<crate::part::PartLink>,
     /// The arrow keys are moving the selection (one Undo step for a hold).
     pub nudging: bool,
+    /// The previews of the font list (each name in its own font).
+    pub font_previews: crate::fontview::FontPreviews,
+    /// The text is typed in a box on the canvas (see `canvas::text_box`).
+    pub text_inline: bool,
+    /// The box takes the keyboard on the next frame.
+    pub text_focus: bool,
+    /// The outline of the text that is typed, and the draft it is for.
+    pub text_ghost: Option<(TextDraft, Option<cut_geom::Path>)>,
 }
 
 impl AppState {
@@ -426,6 +434,10 @@ impl AppState {
             new_draft: None,
             part: None,
             nudging: false,
+            font_previews: Default::default(),
+            text_inline: false,
+            text_focus: false,
+            text_ghost: None,
         }
     }
 

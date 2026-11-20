@@ -92,14 +92,29 @@ GinkgoCut can also open a part by hand: open its `part.json`, or its
 
 | Cutter | How |
 | --- | --- |
-| Generic HPGL (USCutter, Vevor, Redsail…) | HPGL to a COM port, shared printer or file |
+| Generic HPGL (USCutter, Vevor, Redsail…) | HPGL to a COM port, a Windows printer by name, a shared printer or a file |
 | Roland CAMM-1 (GS-24, GX, BN) | CAMM-GL III mode 2 |
 | Graphtec CE / FC | GP-GL |
 | Silhouette Cameo / Portrait | GP-GL dialect (shared printer or file) |
 | Cricut | No open protocol: **Export for Cricut** makes an SVG for Design Space (one layer per color) |
 
-Ports: `COM3` (USB-serial), `\\localhost\Cutter` (a printer shared with a
-raw / "Generic / Text Only" driver), or a file name.
+Ports: `COM3` (USB-serial); the **name of a Windows printer** (choose it
+with **Printer** next to the port): the commands go to its print queue as
+a RAW job; `\\localhost\Cutter` (a shared printer); or a file name.
+
+A USB cutter that Windows shows as **"USB Printing Support"** has no COM
+port. Add a printer for it: Settings → Printers & scanners → Add device →
+add manually → a local printer → use the existing port `USB00x` ("Virtual
+printer port for USB") → driver **Generic / Text Only** → name it, for
+example `Cutter`. Then choose `Cutter` as the port. Do not print a test
+page to it.
+
+**Real cutters (results from the shop):**
+
+| Cutter | Connection | Result |
+| --- | --- | --- |
+| Vevor SK-1350A (56", Generic HPGL) | USB, "USB Printing Support" (chip WCH CH554, `VID_0483&PID_5750`); the printer `Cutter` ("Generic / Text Only") | 2026-11-19: Test Cut from GinkgoCutFL 0.1.5 measures 1 in; a design from GinkgoCut cut well. A fresh Windows PC needed a **USB 2.0 hub** ("Device Descriptor Request Failed" without it). |
+| Silhouette Portrait, Cameo 4 | — | not tested yet |
 
 ## Build and run
 

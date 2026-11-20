@@ -2,7 +2,6 @@
 //! open a part from a scan, cut each color, and keep the status of the part
 //! right (the operator is asked after each cut and before leaving a part).
 
-use std::io::Write as _;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -695,41 +694,11 @@ impl FlApp {
     }
 }
 
-/// The path that Windows opens for a port name: `COM3` → `\\.\COM3`.
-pub fn port_path(port: &str) -> String {
-    let p = port.trim();
-    let upper = p.to_ascii_uppercase();
-    let is_dev = (upper.starts_with("COM") || upper.starts_with("LPT"))
-        && upper.len() > 3
-        && upper[3..].chars().all(|c| c.is_ascii_digit());
-    if cfg!(windows) && is_dev {
-        format!(r"\\.\{p}")
-    } else {
-        p.to_string()
-    }
-}
-
-/// Writes the bytes to the port, the shared printer or the file of the
-/// cutter (as GinkgoCut does).
+/// Writes the bytes to the port of the cutter: a COM port, a printer of
+/// Windows by its name (a RAW job, for a USB cutter that Windows sees as a
+/// printer), a shared printer or a file (`cut_formats::port`, as GinkgoCut).
 pub fn send_bytes(port: &str, data: &[u8]) -> std::io::Result<()> {
-    if port.trim().is_empty() {
-        return Err(std::io::Error::other(
-            "no port is set. Open Settings and type the port of the cutter (for example COM3 or \\\\localhost\\Cutter).",
-        ));
-    }
-    let path = port_path(port);
-    let device = path.starts_with(r"\\") || path.starts_with("/dev/");
-    let mut f = if device {
-        std::fs::OpenOptions::new().write(true).open(&path)?
-    } else {
-        std::fs::OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .open(&path)?
-    };
-    f.write_all(data)?;
-    f.flush()
+    cut_formats::port::send_bytes(port, "GinkgoCutFL", data)
 }
 
 #[cfg(test)]
@@ -747,6 +716,24 @@ mod tests {
         let mut app = FlApp::new(s, Some(server_root.to_path_buf()));
         app.server = app.server.take().map(|s| s.with_name("VINYL-PC"));
         app
+    }
+
+    /// A port that starts with `\\` but is not a device (a shared printer
+    /// such as `\\localhost\Cutter`) is made, like a print job. Before, it
+    /// was opened like a COM port and failed with "cannot find the file
+    /// specified" (os error 2) at the shop. `\\?\C:\…` starts with `\\` too
+    /// and shows the same thing without a printer. (The rules are tested in
+    /// `cut_formats::port`.)
+    #[test]
+    fn a_shared_printer_port_is_made_not_opened() {
+        assert!(send_bytes("", b"IN;").is_err());
+        if cfg!(windows) {
+            let dir = crate::part::tests::temp_folder("unc-port");
+            let new = format!(r"\\?\{}", dir.join("new.plt").display());
+            send_bytes(&new, b"IN;").unwrap();
+            assert_eq!(std::fs::read(dir.join("new.plt")).unwrap(), b"IN;");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
     }
 
     #[test]

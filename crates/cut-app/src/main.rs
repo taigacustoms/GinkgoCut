@@ -11,6 +11,7 @@ mod app;
 mod canvas;
 mod cutwin;
 mod dock;
+mod fontview;
 mod icon;
 mod jobsheet;
 mod materials_ui;

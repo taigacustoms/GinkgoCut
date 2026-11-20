@@ -909,7 +909,7 @@ checksum = "f27ae1dd37df86211c42e150270f82743308803d90a6f6e6651cd730d5e1732f"
 
 [[package]]
 name = "cut-app"
-version = "0.3.1"
+version = "0.3.4"
 dependencies = [
  "chrono",
  "cut-art",
@@ -930,7 +930,7 @@ dependencies = [
 
 [[package]]
 name = "cut-art"
-version = "0.3.1"
+version = "0.3.4"
 dependencies = [
  "cut-geom",
  "cut-model",
@@ -939,7 +939,7 @@ dependencies = [
 
 [[package]]
 name = "cut-floor"
-version = "0.1.2"
+version = "0.1.5"
 dependencies = [
  "chrono",
  "cut-formats",
@@ -956,11 +956,12 @@ dependencies = [
 
 [[package]]
 name = "cut-formats"
-version = "0.3.1"
+version = "0.3.4"
 dependencies = [
  "cut-geom",
  "cut-model",
  "lopdf",
+ "printers",
  "serde",
  "thiserror 2.0.21",
  "usvg",
@@ -968,7 +969,7 @@ dependencies = [
 
 [[package]]
 name = "cut-geom"
-version = "0.3.1"
+version = "0.3.4"
 dependencies = [
  "geo",
  "libm",
@@ -979,7 +980,7 @@ dependencies = [
 
 [[package]]
 name = "cut-model"
-version = "0.3.1"
+version = "0.3.4"
 dependencies = [
  "cut-geom",
  "serde",
@@ -989,7 +990,7 @@ dependencies = [
 
 [[package]]
 name = "cut-text"
-version = "0.3.1"
+version = "0.3.4"
 dependencies = [
  "cut-geom",
  "ttf-parser",
@@ -3054,6 +3055,15 @@ name = "presser"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e8cf8e6a8aa66ce33f63993ffc4ea4271eb5b0530a9002db8455ea6050c77bfa"
+
+[[package]]
+name = "printers"
+version = "2.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9973d6bf0ed339da9230a83eccbd7c2564f392bdc80246853645e9a60efb38b0"
+dependencies = [
+ "libc",
+]
 
 [[package]]
 name = "proc-macro-crate"

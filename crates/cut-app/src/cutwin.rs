@@ -5,8 +5,6 @@
 //! the color, weed, then the next color. The window lists the colors of
 //! the design with a Send and a Save button for each.
 
-use std::io::Write as _;
-
 use cut_formats::CutterProfile;
 use cut_model::job::{self, CutJob, JobOptions};
 use cut_model::materials::{CutPreset, Material, material_of};
@@ -17,42 +15,11 @@ use egui_phosphor::regular as ph;
 use crate::settings::family;
 use crate::state::AppState;
 
-/// The path that the operating system opens for a port name: `COM3`
-/// becomes `\\.\COM3` on Windows (a COM port above 9 needs it).
-pub fn port_path(port: &str) -> String {
-    let p = port.trim();
-    let upper = p.to_ascii_uppercase();
-    let is_dev = (upper.starts_with("COM") || upper.starts_with("LPT"))
-        && upper.len() > 3
-        && upper[3..].chars().all(|c| c.is_ascii_digit());
-    if cfg!(windows) && is_dev {
-        format!(r"\\.\{p}")
-    } else {
-        p.to_string()
-    }
-}
-
-/// Writes the bytes to the port, the shared printer or the file of the
-/// cutter profile.
+/// Writes the bytes to the port of the cutter profile: a COM port, a
+/// printer of Windows by its name (a RAW job), a shared printer or a file
+/// (`cut_formats::port`).
 pub fn send_bytes(port: &str, data: &[u8]) -> std::io::Result<()> {
-    if port.trim().is_empty() {
-        return Err(std::io::Error::other(
-            "no port is set. Open Cutter Setup and type the port (for example COM3 or \\\\localhost\\Cutter).",
-        ));
-    }
-    let path = port_path(port);
-    let device = path.starts_with(r"\\") || path.starts_with("/dev/");
-    let mut f = if device {
-        std::fs::OpenOptions::new().write(true).open(&path)?
-    } else {
-        std::fs::OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .open(&path)?
-    };
-    f.write_all(data)?;
-    f.flush()
+    cut_formats::port::send_bytes(port, "GinkgoCut", data)
 }
 
 /// The cutter commands of all panels of a job, one after the other.
@@ -360,19 +327,11 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
 mod tests {
     use super::*;
 
-    #[test]
-    fn port_names() {
-        if cfg!(windows) {
-            assert_eq!(port_path("COM12"), r"\\.\COM12");
-            assert_eq!(port_path("lpt1"), r"\\.\lpt1");
-        }
-        assert_eq!(port_path(r"\\localhost\Cutter"), r"\\localhost\Cutter");
-        assert_eq!(port_path("COMMON.plt"), "COMMON.plt");
-        assert!(send_bytes("", b"IN;").is_err());
-    }
-
+    /// The port rules are tested in `cut_formats::port`; this checks the
+    /// path through GinkgoCut.
     #[test]
     fn send_to_a_file() {
+        assert!(send_bytes("", b"IN;").is_err());
         let dir = std::env::temp_dir().join(format!("ginkgocut-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let f = dir.join("out.plt");

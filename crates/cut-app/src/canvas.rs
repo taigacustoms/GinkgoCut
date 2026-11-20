@@ -289,7 +289,13 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
     }
 
     let guide = !panning && guide_input(ui, &response, st, rect);
-    if !panning && !guide {
+    // A click on the canvas outside the text box ends the typing and keeps
+    // the text (the box itself is above the canvas, so its clicks stay there).
+    let typing_ends =
+        st.text_inline && !panning && (response.clicked() || response.drag_started_by(egui::PointerButton::Primary));
+    if typing_ends {
+        st.finish_text(true);
+    } else if !panning && !guide {
         match st.tool {
             Tool::Select => select_input(ui, &response, st, rect),
             Tool::Reshape => crate::reshape::input(ui, &response, st, rect),
@@ -298,9 +304,8 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
                 if response.clicked()
                     && let Some(p) = st.cursor_mm
                 {
-                    st.text.at = snap(st, p);
-                    st.text.target = None;
-                    st.windows.text = true;
+                    let at = snap(st, p);
+                    st.start_text_at(at);
                 }
             }
             Tool::Pan => {}
@@ -340,6 +345,103 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
     draw_guides(&painter, st, rect);
     if st.settings.show_rulers {
         draw_rulers(&painter, st, rect, dark);
+    }
+    if st.text_inline {
+        draw_text_ghost(&painter, st, rect);
+        text_box(ui.ctx(), st, rect);
+    }
+}
+
+/// The text that is typed, in its font, where it will be. The object that
+/// is changed is hidden while it is typed (`draw_objects`).
+fn draw_text_ghost(painter: &egui::Painter, st: &mut AppState, rect: Rect) {
+    let Some(path) = st.text_ghost() else {
+        return;
+    };
+    let color = st
+        .text
+        .target
+        .and_then(|id| st.design().get(id))
+        .map_or(st.color, |o| o.color);
+    let view = st.view;
+    let tol = (0.5 / view.scale()).max(0.01);
+    let rings: Vec<Vec<Pos2>> = path
+        .flatten(tol)
+        .iter()
+        .filter(|pl| pl.closed)
+        .map(|pl| pl.points.iter().map(|p| view.to_screen(rect, *p)).collect())
+        .collect();
+    let fill = color32(color);
+    painter.add(Shape::mesh(scanline_mesh(&rings, fill, rect)));
+    for r in rings {
+        painter.add(Shape::closed_line(r, Stroke::new(1.0, crate::app::ACCENT)));
+    }
+}
+
+/// The screen point where the text box sits: just above the text (the top
+/// left of its outline, or the point that was clicked for a new text).
+pub fn text_box_anchor(st: &mut AppState, rect: Rect) -> Pos2 {
+    let at = st
+        .text_ghost()
+        .and_then(|p| p.control_bbox())
+        .map_or(st.text.at, |b| b.min);
+    st.view.to_screen(rect, at) - vec2(0.0, 6.0)
+}
+
+/// The box where the text is typed, on the canvas at the text (as in
+/// ShokujoDX). Enter keeps the text, Shift+Enter starts a new line, Escape
+/// throws the typing away. The text changes in one Undo step.
+fn text_box(ctx: &egui::Context, st: &mut AppState, rect: Rect) {
+    let anchor = text_box_anchor(st, rect);
+    let shown = egui::Area::new(egui::Id::new("canvas_text_box"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(anchor)
+        .pivot(egui::Align2::LEFT_BOTTOM)
+        .constrain_to(rect)
+        .show(ctx, |ui| {
+            egui::Frame::popup(ui.style())
+                .show(ui, |ui| {
+                    let r = ui.add(
+                        egui::TextEdit::multiline(&mut st.text.text)
+                            .id(egui::Id::new("canvas_text_edit"))
+                            .desired_rows(1)
+                            .desired_width(240.0)
+                            .return_key(egui::KeyboardShortcut::new(egui::Modifiers::SHIFT, egui::Key::Enter))
+                            .hint_text("Type the text"),
+                    );
+                    ui.label(
+                        egui::RichText::new("Enter: done   Shift+Enter: new line   Esc: cancel")
+                            .weak()
+                            .small(),
+                    );
+                    r
+                })
+                .inner
+        });
+    let r = shown.inner;
+    if st.text_focus {
+        st.text_focus = false;
+        r.request_focus();
+    }
+    // Enter without Shift (the modifiers of the key event itself).
+    let (enter, escape) = ctx.input(|i| {
+        let enter = i.events.iter().any(|e| {
+            matches!(
+                e,
+                egui::Event::Key {
+                    key: egui::Key::Enter,
+                    pressed: true,
+                    modifiers,
+                    ..
+                } if !modifiers.shift
+            )
+        });
+        (enter, i.key_pressed(egui::Key::Escape))
+    });
+    if (r.has_focus() || r.lost_focus()) && escape {
+        st.finish_text(false);
+    } else if r.has_focus() && enter {
+        st.finish_text(true);
     }
 }
 
@@ -982,7 +1084,7 @@ fn draw_objects(painter: &egui::Painter, st: &mut AppState, rect: Rect) {
         .design()
         .objects
         .iter()
-        .filter(|o| o.visible)
+        .filter(|o| o.visible && !(st.text_inline && st.text.target == Some(o.id)))
         .map(|o| (o.id, o.color, o.cut || o.print, st.selection.contains(&o.id)))
         .collect();
     let media_luma = st.design().media.color.luma();
@@ -1329,5 +1431,76 @@ mod tests {
         let objs = &r.st.design().objects;
         assert_eq!(objs.len(), 1, "pen points: {:?}", r.st.pen);
         assert!(objs[0].path.is_closed());
+    }
+
+    #[test]
+    fn text_is_typed_in_a_box_on_the_canvas() {
+        let font = std::path::Path::new(&std::env::var("WINDIR").unwrap_or_default()).join("Fonts/arial.ttf");
+        if !font.exists() {
+            eprintln!("no Arial; test skipped");
+            return;
+        }
+        let key = |k, shift: bool| Event::Key {
+            key: k,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: if shift { Modifiers::SHIFT } else { Modifiers::NONE },
+        };
+        let mut r = Run::new();
+        r.st.text.font = font.to_string_lossy().into_owned();
+        r.st.tool = Tool::Text;
+        r.frame(vec![]);
+        // A click with the Text tool opens the box at the point.
+        let at = r.screen(Point::new(60.0, 80.0));
+        let button = |pressed| Event::PointerButton {
+            pos: at,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        r.frame(vec![Event::PointerMoved(at)]);
+        r.frame(vec![button(true)]);
+        r.frame(vec![button(false)]);
+        assert!(r.st.text_inline, "the click opens the box");
+        assert!((r.st.text.at.x - 60.0).abs() < 1.0 && (r.st.text.at.y - 80.0).abs() < 1.0);
+        r.frame(vec![]);
+        // Shift+Enter is a new line; plain Enter keeps the text.
+        r.frame(vec![Event::Text("AB".into())]);
+        r.frame(vec![key(egui::Key::Enter, true)]);
+        r.frame(vec![Event::Text("C".into())]);
+        assert_eq!(
+            r.st.text.text,
+            "AB
+C"
+        );
+        assert!(r.st.design().objects.is_empty());
+        let cr = r.st.canvas_rect.unwrap();
+        let box_at = text_box_anchor(&mut r.st, cr);
+        assert!(
+            (box_at.x - at.x).abs() < 4.0 && box_at.y < at.y,
+            "the box is just above the text"
+        );
+        r.frame(vec![key(egui::Key::Enter, false)]);
+        assert!(!r.st.text_inline);
+        assert_eq!(r.st.design().objects.len(), 1);
+        assert_eq!(r.st.doc.undo_name(), Some("Add Text"));
+        // Double-click to change it; Escape throws the typing away.
+        r.st.open_text_editor();
+        r.frame(vec![]);
+        r.frame(vec![Event::Text("X".into())]);
+        assert_eq!(
+            r.st.text.text,
+            "AB
+CX"
+        );
+        r.frame(vec![key(egui::Key::Escape, false)]);
+        assert!(!r.st.text_inline);
+        assert_eq!(
+            r.st.text.text,
+            "AB
+C"
+        );
+        assert_eq!(r.st.doc.undo_name(), Some("Add Text"));
     }
 }
