@@ -1,7 +1,7 @@
 [package]
 name = "cut-floor"
 description = "GinkgoCutFL: the floor program of GinkgoCut. Scan a sheet, set the machine, cut, mark the part done."
-version = "0.1.1"
+version = "0.1.2"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
