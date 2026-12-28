@@ -177,6 +177,16 @@ impl AppState {
                 return;
             }
         };
+        // Remember the job server: GinkgoCut looks there for its updates.
+        if let Some(root) = server_root(folder) {
+            let root = root.to_string_lossy().to_string();
+            if self.settings.job_server != root {
+                let mut s = self.settings.clone();
+                s.job_server = root;
+                self.set_settings(s);
+                self.update.reset();
+            }
+        }
         if let Some(i) = match_cutter(self, &link.ticket.machine)
             && i != self.settings.cutter
         {
@@ -321,15 +331,18 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
 /// Tells the other computers that the job server changed (Uji-Bridge
 /// shows the new sheet within 2 seconds).
 fn touch_server(part_folder: &Path) {
-    // parts\01-vinyl -> parts -> 1042 -> jobs -> the server.
-    let Some(root) = part_folder.ancestors().nth(4) else {
-        return;
-    };
-    if shop_job::JobServer::is_server(root)
-        && let Ok(s) = shop_job::JobServer::open(root)
-    {
+    if let Some(s) = server_root(part_folder).and_then(|r| shop_job::JobServer::open(r).ok()) {
         let _ = s.touch();
     }
+}
+
+/// The job server of a part folder (parts\01-vinyl -> parts -> 1042 ->
+/// jobs -> the server), if it is one.
+fn server_root(part_folder: &Path) -> Option<&Path> {
+    part_folder
+        .ancestors()
+        .nth(4)
+        .filter(|r| shop_job::JobServer::is_server(r))
 }
 
 /// A Code 128 barcode at `x`, `y` (with its quiet zones). Returns its width.
@@ -529,6 +542,35 @@ mod tests {
         .unwrap();
         let ticket = s.send_part(&job, &part, Some(&c)).unwrap();
         (s, ticket)
+    }
+
+    /// Opening a part remembers its job server; a newer GinkgoCut in its
+    /// installers folder shows the update bar (GinkgoCutFL's does not).
+    #[test]
+    fn a_part_remembers_its_server_for_updates() {
+        let (server, ticket) = server_with_part("update");
+        let dir = server.root().join(shop_job::update::INSTALLERS);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("GinkgoCutFL-99.0.0-setup.exe"), b"x").unwrap();
+        let mut st = AppState::new(crate::settings::Settings::default());
+        crate::app::check_update(&mut st);
+        assert!(st.update.update.is_none(), "no job server known yet");
+        st.open_part(&part_folder(&ticket).unwrap());
+        assert_eq!(
+            std::path::Path::new(&st.settings.job_server),
+            server.root(),
+            "the job server is remembered"
+        );
+        crate::app::check_update(&mut st);
+        assert!(st.update.update.is_none(), "GinkgoCutFL is not GinkgoCut");
+        std::fs::write(dir.join("GinkgoCut-99.0.0-setup.exe"), b"x").unwrap();
+        st.update.reset();
+        crate::app::check_update(&mut st);
+        assert_eq!(
+            st.update.update.as_ref().map(|u| u.version.to_string()),
+            Some("99.0.0".into())
+        );
+        let _ = std::fs::remove_dir_all(server.root());
     }
 
     #[test]

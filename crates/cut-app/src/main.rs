@@ -15,6 +15,7 @@ mod fontview;
 mod icon;
 mod jobsheet;
 mod materials_ui;
+mod names;
 mod panels;
 mod part;
 mod printcut;

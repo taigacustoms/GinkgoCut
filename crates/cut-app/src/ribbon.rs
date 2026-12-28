@@ -95,6 +95,7 @@ pub enum Cmd {
     ToCurve,
     Simplify,
     StepRepeat,
+    Names,
     ClearGuides,
     Materials,
     AddMarks,
@@ -200,6 +201,11 @@ impl Cmd {
                 ph::DOTS_NINE,
                 "Step and Repeat",
                 "Make copies of the selection in rows and columns (quantities of a decal).",
+            ),
+            Names => (
+                ph::T_SHIRT,
+                "Names and Numbers",
+                "Team shirts: one copy of the selection for each player, with the name and number (texts NAME and 00).",
             ),
             ClearGuides => (ph::ERASER, "Clear Guides", "Remove all guides."),
             Materials => (
@@ -682,7 +688,7 @@ const ARRANGE: &[Panel] = &[
         title: "Media Layout",
         items: &[
             Large(Cmd::Nest),
-            Small(&[Cmd::StepRepeat, Cmd::CenterOnMedia, Cmd::MoveToOrigin]),
+            Small(&[Cmd::StepRepeat, Cmd::Names, Cmd::CenterOnMedia, Cmd::MoveToOrigin]),
         ],
     },
 ];

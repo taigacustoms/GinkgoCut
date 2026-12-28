@@ -239,6 +239,7 @@ pub struct Windows {
     pub simplify: bool,
     pub trace: bool,
     pub step_repeat: bool,
+    pub names: bool,
     pub job_info: bool,
     pub quote: bool,
     pub new_design: bool,
@@ -339,6 +340,8 @@ pub struct AppState {
     pub cut_selection_only: bool,
     pub pending: Option<Pending>,
     pub close_now: bool,
+    /// A newer GinkgoCut in the installers folder of the job server.
+    pub update: shop_job::update::Checker,
     pub hover_cmd: Option<crate::ribbon::Cmd>,
     pub ribbon_widths: HashMap<(crate::ribbon::RibbonTab, usize, bool), f32>,
     /// Flattened objects for the canvas, made again when the design changes.
@@ -348,6 +351,8 @@ pub struct AppState {
     pub space_down: bool,
     pub simplify: SimplifyDraft,
     pub step: StepDraft,
+    /// The list of players of the Names and Numbers window.
+    pub names_text: String,
     pub trace: crate::trace::TraceState,
     /// The selected nodes of the reshape tool (indices of path commands).
     pub nodes: Vec<usize>,
@@ -419,6 +424,7 @@ impl AppState {
             cut_selection_only: false,
             pending: None,
             close_now: false,
+            update: Default::default(),
             hover_cmd: None,
             ribbon_widths: HashMap::new(),
             shape_cache: (u64::MAX, HashMap::new()),
@@ -426,6 +432,7 @@ impl AppState {
             space_down: false,
             simplify: SimplifyDraft::default(),
             step: StepDraft::default(),
+            names_text: String::new(),
             trace: Default::default(),
             nodes: Vec::new(),
             quote_runs: 1,

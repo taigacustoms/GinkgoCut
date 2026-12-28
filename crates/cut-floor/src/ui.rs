@@ -113,6 +113,36 @@ fn big_button(ui: &mut egui::Ui, icon: &str, text: &str, c: Color32, hint: &str)
 }
 
 pub fn show(ui: &mut egui::Ui, app: &mut FlApp) {
+    if let Some(u) = app.update.update.clone() {
+        egui::Panel::top("update_bar")
+            .frame(
+                egui::Frame::NONE
+                    .fill(GOLD)
+                    .inner_margin(egui::Margin::symmetric(10, 8)),
+            )
+            .show(ui, |ui| {
+                let dark = Color32::from_rgb(43, 42, 51);
+                ui.horizontal(|ui| {
+                    ui.label(
+                        RichText::new(format!(
+                            "{}  GinkgoCutFL {} is on the job server (this computer has {}).",
+                            ph::ARROW_CIRCLE_UP,
+                            u.version,
+                            env!("CARGO_PKG_VERSION")
+                        ))
+                        .size(16.0)
+                        .color(dark)
+                        .strong(),
+                    );
+                    if ui.button(RichText::new("Update now").size(16.0).strong()).clicked() {
+                        app.start_update();
+                    }
+                    if ui.button(RichText::new("Later").size(16.0)).clicked() {
+                        app.update.later();
+                    }
+                });
+            });
+    }
     egui::Panel::top("top").show(ui, |ui| top_bar(ui, app));
     egui::Panel::bottom("status").show(ui, |ui| status_bar(ui, app));
     if app.server.is_none() {
@@ -512,6 +542,16 @@ fn middle(ui: &mut egui::Ui, app: &mut FlApp) {
             set = Some(PartState::Request);
         }
     });
+    let material = l.part.material.trim().to_string();
+    let mut low = false;
+    if !material.is_empty()
+        && ui
+            .button(RichText::new(format!("{}  Low on {material}", ph::PACKAGE)).color(ORANGE))
+            .on_hover_text("Tell the office that this material is running low (Stock in Uji-Bridge).")
+            .clicked()
+    {
+        low = true;
+    }
     if !o.status.by.is_empty()
         && let Some(at) = o.status.at
     {
@@ -536,8 +576,12 @@ fn middle(ui: &mut egui::Ui, app: &mut FlApp) {
         ui.label(RichText::new(format!("{}  {w}", ph::INFO)).small().color(ORANGE));
     }
     ui.add_space(6.0);
+    mockup(ui, app);
     canvas(ui, app);
 
+    if low {
+        app.mark_material_low();
+    }
     if close {
         app.leave_then(Then::Close);
     }
@@ -681,6 +725,33 @@ fn canvas(ui: &mut egui::Ui, app: &mut FlApp) {
     }
     if resp.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+    }
+}
+
+/// The mockup of the part from Uji-Bridge (`mockup.png` in the part
+/// folder): what the finished product looks like.
+fn mockup(ui: &mut egui::Ui, app: &mut FlApp) {
+    let Some(o) = &mut app.open else { return };
+    if !o.mockup_read {
+        o.mockup_read = true;
+        let path = o.loaded.folder.join("mockup.png");
+        if let Ok(img) = image::open(&path) {
+            let img = img.to_rgba8();
+            let size = [img.width() as usize, img.height() as usize];
+            let c = egui::ColorImage::from_rgba_unmultiplied(size, img.as_raw());
+            o.mockup = Some(ui.ctx().load_texture("part-mockup", c, egui::TextureOptions::LINEAR));
+        }
+    }
+    if let Some(t) = &o.mockup {
+        egui::CollapsingHeader::new(RichText::new(format!("{}  Mockup", ph::T_SHIRT)).strong())
+            .default_open(true)
+            .show(ui, |ui| {
+                let s = t.size_vec2();
+                let w = ui.available_width().min(520.0);
+                let h = (w * s.y / s.x.max(1.0)).min(260.0);
+                let w = h * s.x / s.y.max(1.0);
+                ui.add(egui::Image::new(t).fit_to_exact_size(egui::vec2(w, h)));
+            });
     }
 }
 
@@ -1438,6 +1509,33 @@ mod tests {
         frames(&mut app, &ctx, 1);
         assert!(app.modal.is_none());
         assert_eq!(app.settings.operator, "Ana");
+    }
+
+    /// The mockup of the part shows on the floor; "Low on" marks the
+    /// material of the part low in the stock of the shop.
+    #[test]
+    fn the_mockup_and_low_vinyl() {
+        let ctx = egui::Context::default();
+        let (_office, n, root) = server_with_part("mockup-low");
+        let s = Settings {
+            operator: "Ana".into(),
+            ..Default::default()
+        };
+        let mut app = FlApp::new(s, Some(root.clone()));
+        frames(&mut app, &ctx, 2);
+        app.open_part(n, 1);
+        let folder = app.open.as_ref().unwrap().loaded.folder.clone();
+        image::RgbaImage::from_pixel(80, 40, image::Rgba([20, 20, 20, 255]))
+            .save(folder.join("mockup.png"))
+            .unwrap();
+        frames(&mut app, &ctx, 2);
+        assert!(app.open.as_ref().unwrap().mockup.is_some(), "the mockup shows");
+        app.mark_material_low();
+        let items = shop_job::stock::load(app.server.as_ref().unwrap());
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].name, "Oracal 651");
+        assert!(items[0].marked_by.starts_with("Ana @ "), "{}", items[0].marked_by);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

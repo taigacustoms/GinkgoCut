@@ -21,6 +21,7 @@ pub fn all(ctx: &egui::Context, st: &mut AppState) {
     crate::quote_ui::window(ctx, st);
     simplify_window(ctx, st);
     step_window(ctx, st);
+    crate::names::window(ctx, st);
     options_window(ctx, st);
     new_design_window(ctx, st);
     help_window(ctx, st);
@@ -28,7 +29,7 @@ pub fn all(ctx: &egui::Context, st: &mut AppState) {
     pending_dialog(ctx, st);
 }
 
-fn docked_window<'a>(
+pub(crate) fn docked_window<'a>(
     ctx: &egui::Context,
     st: &AppState,
     title: String,

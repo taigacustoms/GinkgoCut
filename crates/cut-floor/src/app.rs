@@ -46,6 +46,10 @@ pub struct OpenPart {
     pub cut_since_update: bool,
     /// The requests of this part (open and answered).
     pub requests: Vec<FloorRequest>,
+    /// The mockup of the part (`mockup.png` from Uji-Bridge), read the
+    /// first time it shows.
+    pub mockup: Option<egui::TextureHandle>,
+    pub mockup_read: bool,
 }
 
 /// What happens after the operator answers the Leave question.
@@ -115,6 +119,8 @@ pub struct FlApp {
     pub edit_color: Option<usize>,
     /// Quit after the Leave question.
     pub quit: bool,
+    /// A newer GinkgoCutFL in the installers folder of the job server.
+    pub update: shop_job::update::Checker,
 }
 
 impl FlApp {
@@ -137,6 +143,7 @@ impl FlApp {
             show_queue_done: false,
             edit_color: None,
             quit: false,
+            update: Default::default(),
         };
         if let Some(p) = server_arg {
             app.server_text = p.to_string_lossy().to_string();
@@ -386,6 +393,8 @@ impl FlApp {
                     cut_since_update: false,
                     requests,
                     loaded,
+                    mockup: None,
+                    mockup_read: false,
                 };
                 self.init_colors(&mut o);
                 let empty = o.loaded.base.objects.is_empty();
@@ -619,6 +628,28 @@ impl FlApp {
 
     // ---------- status and requests ----------
 
+    /// Marks the material of the open part low in the stock of the shop
+    /// (Uji-Bridge shows "Stock (n low)").
+    pub fn mark_material_low(&mut self) {
+        let Some(server) = self.as_operator() else { return };
+        let material = self
+            .open
+            .as_ref()
+            .map(|o| o.loaded.part.material.trim().to_string())
+            .unwrap_or_default();
+        if material.is_empty() {
+            self.error("This part has no material name. Use Request to tell the office what is low.");
+            return;
+        }
+        match shop_job::stock::mark_low(&server, &material) {
+            Ok(()) => {
+                self.info(format!("{material} is marked low for the office."));
+                self.token = None;
+            }
+            Err(e) => self.error(format!("Not saved: {e}")),
+        }
+    }
+
     /// Sets the state of the open part (with the operator's name).
     pub fn set_state(&mut self, state: PartState, note: &str) {
         let Some(server) = self.as_operator() else { return };
@@ -681,7 +712,35 @@ impl FlApp {
         }
     }
 
+    /// Reads the installers folder of the job server: at the start, then
+    /// every 10 minutes.
+    pub fn check_update(&mut self) {
+        if let Some(server) = &self.server {
+            self.update
+                .poll(server.root(), "GinkgoCutFL", env!("CARGO_PKG_VERSION"));
+        }
+    }
+
+    /// Starts the installer and quits (the installer starts GinkgoCutFL
+    /// again). Not while a part is in production after a cut.
+    pub fn start_update(&mut self) {
+        let Some(u) = self.update.update.clone() else { return };
+        let busy = self
+            .open
+            .as_ref()
+            .is_some_and(|o| o.cut_since_update && o.status.state == PartState::InProduction);
+        if busy {
+            self.error("Finish the part first (Done, Problem or Request), then update.");
+            return;
+        }
+        match shop_job::update::run_installer(&u.installer) {
+            Ok(()) => self.quit = true,
+            Err(e) => self.error(format!("The update cannot start: {}: {e}", u.installer.display())),
+        }
+    }
+
     pub fn tick(&mut self, ctx: &egui::Context) {
+        self.check_update();
         self.poll();
         ctx.request_repaint_after(POLL);
         if self
@@ -734,6 +793,43 @@ mod tests {
             assert_eq!(std::fs::read(dir.join("new.plt")).unwrap(), b"IN;");
             let _ = std::fs::remove_dir_all(&dir);
         }
+    }
+
+    /// A newer GinkgoCutFL in the installers folder of the job server shows
+    /// the update bar (GinkgoCut's does not); Later hides it; no update
+    /// starts while a part is in production after a cut.
+    #[test]
+    fn a_newer_floor_program_on_the_server() {
+        let (_office, n, root) = server_with_part("update");
+        let dir = root.join(shop_job::update::INSTALLERS);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("GinkgoCut-99.0.0-setup.exe"), b"x").unwrap();
+        let mut app = app_on(&root, &root.join("cut.plt"));
+        app.check_update();
+        assert!(app.update.update.is_none(), "GinkgoCut is not GinkgoCutFL");
+        std::fs::write(dir.join("GinkgoCutFL-99.0.0-setup.exe"), b"x").unwrap();
+        app.update.reset();
+        app.check_update();
+        assert_eq!(
+            app.update.update.as_ref().map(|u| u.version.to_string()),
+            Some("99.0.0".into())
+        );
+        // A part in production after a cut: the update waits.
+        app.open_part(n, 1);
+        if let Some(o) = &mut app.open {
+            o.cut_since_update = true;
+            o.status.state = PartState::InProduction;
+        }
+        app.start_update();
+        assert!(!app.quit, "no update while a part is in production");
+        assert!(
+            app.message
+                .as_ref()
+                .is_some_and(|m| m.text.contains("Finish the part first"))
+        );
+        app.update.later();
+        assert!(app.update.update.is_none());
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

@@ -97,6 +97,9 @@ pub struct Settings {
     pub job_fields: Vec<String>,
     /// The name of the shop, on the job sheets.
     pub shop_name: String,
+    /// The job server of the last part opened from Uji-Bridge: GinkgoCut
+    /// looks in its installers folder for a newer GinkgoCut.
+    pub job_server: String,
     /// The media of the last new design (the New Design window starts
     /// with it).
     pub new_media: Option<cut_model::Media>,
@@ -141,6 +144,7 @@ impl Default for Settings {
                 .map(|s| s.to_string())
                 .collect(),
             shop_name: String::new(),
+            job_server: String::new(),
             new_media: None,
             new_cutter: String::new(),
             version: SETTINGS_VERSION,

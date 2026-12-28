@@ -52,6 +52,13 @@ GinkgoCut can also open a part by hand: open its `part.json`, or its
   (offset outlines for shadows, backing layers and print-and-cut lines).
 - Flip, rotate, align, order, lock, nest (pack on the media to save vinyl),
   step and repeat.
+- Names and Numbers (Media Layout): team shirts from one design. Select the
+  design of one shirt with a text `NAME` and a text `00` (or `#`), paste the
+  list (one player a line: name, number, size; commas or tabs, so a
+  spreadsheet column works), then Make Shirts: one copy a player with the
+  name and number, in rows on the vinyl. One Undo takes it back.
+- Updates: a newer GinkgoCut in the installers folder of the job server
+  shows a gold bar with Update now.
 - Rulers, guides (drag from a ruler) and snapping to guides and to other
   objects (hold Alt to move freely).
 - Arrow keys move the selection 1 mm (Shift: 10 mm) only while the key is

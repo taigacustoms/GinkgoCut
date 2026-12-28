@@ -11,6 +11,16 @@ use crate::state::{AppState, Drag, Pending, Tool};
 /// The accent color of GinkgoCut: the gold of the logo.
 pub const ACCENT: Color32 = Color32::from_rgb(221, 192, 80);
 
+/// Reads the installers folder of the job server of the last part (see
+/// `Settings::job_server`): at the start, then every 10 minutes.
+pub fn check_update(st: &mut AppState) {
+    let server = st.settings.job_server.trim();
+    if !server.is_empty() {
+        st.update
+            .poll(std::path::Path::new(server), "GinkgoCut", env!("CARGO_PKG_VERSION"));
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Tab {
     Canvas,
@@ -295,6 +305,50 @@ impl eframe::App for GinkgoApp {
         }
 
         let st = &mut self.state;
+        check_update(st);
+        if let Some(u) = st.update.update.clone() {
+            egui::Panel::top("update_bar")
+                .frame(
+                    egui::Frame::NONE
+                        .fill(Color32::from_rgb(225, 195, 81))
+                        .inner_margin(egui::Margin::symmetric(10, 6)),
+                )
+                .show(ui, |ui| {
+                    let dark = Color32::from_rgb(43, 42, 51);
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            egui::RichText::new(format!(
+                                "GinkgoCut {} is on the job server (this computer has {}).",
+                                u.version,
+                                env!("CARGO_PKG_VERSION")
+                            ))
+                            .color(dark)
+                            .strong(),
+                        );
+                        if ui
+                            .button(egui::RichText::new("Update now").strong())
+                            .on_hover_text(
+                                "Installs the new version and starts GinkgoCut again. Save your design first.",
+                            )
+                            .clicked()
+                        {
+                            if st.doc.is_modified() && !st.design().objects.is_empty() {
+                                st.message = "Save your design first, then update.".into();
+                            } else {
+                                match shop_job::update::run_installer(&u.installer) {
+                                    Ok(()) => st.close_now = true,
+                                    Err(e) => {
+                                        st.message = format!("The update cannot start: {}: {e}", u.installer.display())
+                                    }
+                                }
+                            }
+                        }
+                        if ui.button("Later").on_hover_text("Ask again in 10 minutes.").clicked() {
+                            st.update.later();
+                        }
+                    });
+                });
+        }
         egui::Panel::top("ribbon").show(ui, |ui| crate::ribbon::show(ui, st));
         egui::Panel::top("property_bar").show(ui, |ui| crate::panels::property_bar(ui, st));
         egui::Panel::bottom("status").show(ui, |ui| crate::panels::status_bar(ui, st));

@@ -48,6 +48,42 @@ pub fn text_width(s: &str, size_pt: f64, bold: bool) -> f64 {
     units / 1000.0 * size_pt / PT_PER_MM * if bold { 1.06 } else { 1.0 }
 }
 
+/// The WinAnsi code (0x80 to 0x9F) of a character that Latin-1 does not
+/// have: "…" (the cutter names), quotes, dashes, € and ™. Before, they
+/// printed as "?" ("Redsail?)" on the job sheet).
+pub fn win_ansi_high(c: char) -> Option<u8> {
+    Some(match c {
+        '€' => 0x80,
+        '‚' => 0x82,
+        'ƒ' => 0x83,
+        '„' => 0x84,
+        '…' => 0x85,
+        '†' => 0x86,
+        '‡' => 0x87,
+        'ˆ' => 0x88,
+        '‰' => 0x89,
+        'Š' => 0x8a,
+        '‹' => 0x8b,
+        'Œ' => 0x8c,
+        'Ž' => 0x8e,
+        '‘' => 0x91,
+        '’' => 0x92,
+        '“' => 0x93,
+        '”' => 0x94,
+        '•' => 0x95,
+        '–' => 0x96,
+        '—' => 0x97,
+        '˜' => 0x98,
+        '™' => 0x99,
+        'š' => 0x9a,
+        '›' => 0x9b,
+        'œ' => 0x9c,
+        'ž' => 0x9e,
+        'Ÿ' => 0x9f,
+        _ => return None,
+    })
+}
+
 /// `s` in the WinAnsi encoding of the standard fonts, as a PDF string.
 fn pdf_string(s: &str) -> String {
     let mut out = String::from("(");
@@ -58,19 +94,8 @@ fn pdf_string(s: &str) -> String {
                 c as u32
             }
             ' '..='~' => c as u32,
-            '°' => 0xb0,
-            '×' => 0xd7,
-            '–' => 0x96,
-            '—' => 0x97,
-            '•' => 0x95,
-            '’' => 0x92,
-            '“' => 0x93,
-            '”' => 0x94,
-            '½' => 0xbd,
-            '¼' => 0xbc,
-            '¾' => 0xbe,
             c if (c as u32) >= 0xa0 && (c as u32) <= 0xff => c as u32,
-            _ => '?' as u32,
+            c => win_ansi_high(c).map_or('?' as u32, u32::from),
         };
         if b < 128 {
             out.push(char::from_u32(b).unwrap_or('?'));
@@ -298,6 +323,11 @@ mod tests {
     #[test]
     fn strings_and_widths() {
         assert_eq!(pdf_string("a(b)\\"), "(a\\(b\\)\\\\)");
+        // "…" was "?" ("Redsail?)" on the job sheet): now WinAnsi 0x85.
+        assert_eq!(pdf_string("Redsail…"), "(Redsail\\205)");
+        assert_eq!(pdf_string("€5 ™ ‘x’"), "(\\2005 \\231 \\221x\\222)");
+        assert_eq!(pdf_string("½ °"), "(\\275 \\260)");
+        assert_eq!(pdf_string("→"), "(?)", "not in WinAnsi");
         assert_eq!(pdf_string("30 °F ×"), "(30 \\260F \\327)");
         // "Hello" at 10 pt: (722+556+222+222+556)/1000 * 10 pt.
         assert!((text_width("Hello", 10.0, false) - 2.278 * 10.0 / PT_PER_MM).abs() < 1e-9);
